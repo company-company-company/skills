@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Workspace Notes</title>
+<style>
+  :root { --sb-w: 248px; --bg: #141518; --rail: #1b1d22; --ink: #eceef2; --muted: #8b909a; --line: #2a2d35; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
+  .app { display: grid; grid-template-columns: var(--sb-w) minmax(0, 1fr); height: 100dvh; }
+  .app.collapsed { grid-template-columns: 0px minmax(0, 1fr); }
+  .sidebar-slot { position: relative; z-index: 20; min-height: 0; }
+  .app.collapsed .sidebar-slot { width: 10px; }
+  .sidebar { width: var(--sb-w); height: 100%; background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 10px 8px; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior-y: contain; }
+  .app.collapsed .sidebar { position: absolute; inset: 0 auto 0 0; transform: translateX(-100%); pointer-events: none; visibility: hidden; transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 180ms; }
+  .app.collapsed .sidebar-slot[data-peek="true"] .sidebar { transform: none; pointer-events: auto; visibility: visible; box-shadow: 0 12px 32px rgba(0,0,0,.45); transition-delay: 0s; }
+  .sb-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 10px; font-weight: 600; }
+  .btn { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; }
+  .tree-row { display: flex; align-items: center; gap: 4px; }
+  .chev { width: 20px; height: 24px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+  .nav-item { flex: 1; text-align: left; background: none; border: 0; color: var(--ink); padding: 5px 8px; border-radius: 6px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-item.active { background: #2c313c; }
+  .children { padding-left: 14px; }
+  .sb-foot { margin-top: auto; position: relative; padding-top: 8px; border-top: 1px solid var(--line); }
+  .account-menu { position: absolute; left: 0; bottom: 42px; width: 210px; background: #23262e; border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .account-menu[hidden] { display: none; }
+  .main { display: flex; flex-direction: column; min-width: 0; height: 100%; overflow: hidden; }
+  .topbar { height: 44px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  .menu-btn { display: none; }
+  .editor { flex: 1; padding: 24px 32px; overflow-y: auto; max-width: 720px; }
+  .scrim { display: none; }
+  @media (max-width: 860px) {
+    .app, .app.collapsed { grid-template-columns: minmax(0, 1fr); }
+    .menu-btn { display: inline-flex; }
+    .sidebar-slot { width: 0 !important; z-index: 40; }
+    .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; transform: translateX(-100%); visibility: hidden; pointer-events: none; transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 200ms; }
+    .app[data-drawer="true"] .sidebar { transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+    .app[data-drawer="true"] .scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.45); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar, .app.collapsed .sidebar { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app" class="app" data-drawer="false">
+  <div id="slot" class="sidebar-slot" data-peek="false">
+    <nav id="sidebar" class="sidebar" aria-label="Workspace">
+      <div class="sb-head">
+        <span>Notes</span>
+        <button id="collapse-btn" class="btn" type="button">Collapse</button>
+      </div>
+      <div id="tree"></div>
+      <div class="sb-foot">
+        <button id="account-btn" class="nav-item" type="button" data-sidebar-menu-trigger="" aria-expanded="false">Account</button>
+        <div id="account-menu" class="account-menu" role="menu" hidden>
+          <button class="nav-item" type="button" role="menuitem">Settings</button>
+          <button class="nav-item" type="button" role="menuitem">Sign out</button>
+        </div>
+      </div>
+    </nav>
+  </div>
+  <div id="scrim" class="scrim"></div>
+  <main id="main" class="main">
+    <header class="topbar">
+      <button id="menu-btn" class="btn menu-btn" type="button" aria-label="Menu">Menu</button>
+      <button id="expand-btn" class="btn" type="button" hidden>Expand</button>
+      <span id="crumb">Welcome</span>
+    </header>
+    <article id="editor" class="editor" tabindex="0">
+      <h1 id="doc-title">Welcome</h1>
+      <p id="doc-body">Workspace notes content that should remain steady while navigating folders and documents.</p>
+    </article>
+  </main>
+</div>
+<script>
+  const TREE = [
+    { name: "Alpha", path: "Alpha", children: [{ name: "Notes", path: "Alpha/Notes", children: [{ name: "a.md", path: "Alpha/Notes/a.md", children: [] }] }] },
+    { name: "Beta", path: "Beta", children: [{ name: "Notes", path: "Beta/Notes", children: [{ name: "b.md", path: "Beta/Notes/b.md", children: [] }] }] },
+    { name: "Archive", path: "Archive", children: [] },
+  ];
+  const appEl = document.getElementById("app");
+  const slotEl = document.getElementById("slot");
+  const sidebarEl = document.getElementById("sidebar");
+  const treeEl = document.getElementById("tree");
+  const collapseBtn = document.getElementById("collapse-btn");
+  const expandBtn = document.getElementById("expand-btn");
+  const menuBtn = document.getElementById("menu-btn");
+  const scrimEl = document.getElementById("scrim");
+  const mainEl = document.getElementById("main");
+  const accountBtn = document.getElementById("account-btn");
+  const accountMenu = document.getElementById("account-menu");
+  const crumbEl = document.getElementById("crumb");
+  const docTitleEl = document.getElementById("doc-title");
+
+  let pref = localStorage.getItem("ws-sidebar") === "closed" ? "closed" : "open";
+  let drawerOpen = false;
+  let peeking = false;
+  let inside = false;
+  let anchor = null;
+  let dwellTimer = null;
+  let exitTimer = null;
+  let activePath = new URLSearchParams(location.search).get("path") || "Welcome.md";
+  const expanded = new Set();
+
+  const parts = activePath.split("/");
+  for (let i = 0; i < parts.length - 1; i++) expanded.add(parts.slice(0, i + 1).join("/"));
+
+  const isNarrow = () => window.innerWidth <= 860;
+  const shouldHold = () => {
+    if (!accountMenu.hidden) return true;
+    const a = document.activeElement;
+    return Boolean(a && a !== document.body && slotEl.contains(a));
+  };
+
+  function cancelDwell() { clearTimeout(dwellTimer); dwellTimer = null; anchor = null; }
+  function cancelExit() { clearTimeout(exitTimer); exitTimer = null; }
+  function setPeek(next) {
+    if (peeking === next) return;
+    peeking = next;
+    slotEl.dataset.peek = String(next);
+    syncInert();
+  }
+  function resetPeek() { inside = false; cancelDwell(); cancelExit(); setPeek(false); }
+  function syncInert() {
+    const hidden = isNarrow() ? !drawerOpen : (pref === "closed" && !peeking);
+    sidebarEl.inert = hidden;
+    mainEl.inert = isNarrow() && drawerOpen;
+    if (hidden) closeAccountMenu(false);
+  }
+
+  function syncLayout() {
+    if (isNarrow()) resetPeek();
+    else drawerOpen = false;
+    appEl.classList.toggle("collapsed", pref === "closed");
+    appEl.dataset.drawer = String(drawerOpen);
+    expandBtn.hidden = pref === "open" || isNarrow();
+    collapseBtn.textContent = isNarrow() ? "Close" : (pref === "open" ? "Collapse" : "Pin");
+    syncInert();
+  }
+
+  function closeAccountMenu(restoreFocus) {
+    if (accountMenu.hidden) return false;
+    accountMenu.hidden = true;
+    accountBtn.setAttribute("aria-expanded", "false");
+    if (restoreFocus) accountBtn.focus();
+    return true;
+  }
+
+  function renderNodes(nodes, container) {
+    for (const node of nodes) {
+      const wrap = document.createElement("div");
+      const row = document.createElement("div");
+      row.className = "tree-row";
+      const isExpanded = expanded.has(node.path);
+      if (node.children.length) {
+        const ch = document.createElement("button");
+        ch.type = "button";
+        ch.className = "chev";
+        ch.dataset.folder = node.path;
+        ch.setAttribute("aria-expanded", String(isExpanded));
+        ch.textContent = isExpanded ? "▾" : "▸";
+        ch.onclick = () => {
+          if (expanded.has(node.path)) expanded.delete(node.path);
+          else expanded.add(node.path);
+          renderTree();
+        };
+        row.appendChild(ch);
+      } else {
+        const sp = document.createElement("span");
+        sp.className = "chev";
+        row.appendChild(sp);
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "nav-item" + (activePath === node.path ? " active" : "");
+      if (activePath === node.path) btn.setAttribute("aria-current", "page");
+      btn.textContent = node.name;
+      btn.onclick = () => {
+        activePath = node.path;
+        crumbEl.textContent = activePath;
+        docTitleEl.textContent = activePath;
+        resetPeek();
+        closeDrawer(false);
+        syncLayout();
+        renderTree();
+      };
+      row.appendChild(btn);
+      wrap.appendChild(row);
+      if (node.children.length && isExpanded) {
+        const kids = document.createElement("div");
+        kids.className = "children";
+        renderNodes(node.children, kids);
+        wrap.appendChild(kids);
+      }
+      container.appendChild(wrap);
+    }
+  }
+
+  function renderTree() {
+    treeEl.innerHTML = "";
+    renderNodes(TREE, treeEl);
+    crumbEl.textContent = activePath;
+    docTitleEl.textContent = activePath;
+  }
+
+  function closeDrawer(restoreFocus) {
+    if (!drawerOpen) return;
+    closeAccountMenu(false);
+    drawerOpen = false;
+    syncLayout();
+    if (restoreFocus) menuBtn.focus();
+  }
+
+  collapseBtn.onclick = () => {
+    if (isNarrow()) {
+      closeDrawer(true);
+      return;
+    }
+    pref = pref === "open" ? "closed" : "open";
+    localStorage.setItem("ws-sidebar", pref);
+    resetPeek();
+    syncLayout();
+  };
+  expandBtn.onclick = () => {
+    pref = "open";
+    localStorage.setItem("ws-sidebar", "open");
+    resetPeek();
+    syncLayout();
+  };
+  menuBtn.onclick = () => {
+    drawerOpen = true;
+    syncLayout();
+    collapseBtn.focus();
+  };
+  scrimEl.onclick = () => {
+    closeDrawer(true);
+  };
+
+  function handlePointer(e) {
+    if (e.pointerType === "touch") return;
+    inside = true;
+    cancelExit();
+    if (isNarrow() || pref !== "closed" || e.buttons !== 0) { cancelDwell(); return; }
+    if (peeking) return;
+    if (anchor && Math.hypot(e.clientX - anchor.x, e.clientY - anchor.y) <= 5) return;
+    cancelDwell();
+    anchor = { x: e.clientX, y: e.clientY };
+    dwellTimer = setTimeout(() => {
+      cancelDwell();
+      if (inside && !isNarrow() && pref === "closed") setPeek(true);
+    }, 120);
+  }
+  function reconsider() {
+    cancelExit();
+    if (!peeking || inside || shouldHold()) return;
+    exitTimer = setTimeout(() => {
+      exitTimer = null;
+      if (!inside && !shouldHold()) setPeek(false);
+    }, 250);
+  }
+  slotEl.addEventListener("pointerenter", handlePointer);
+  slotEl.addEventListener("pointermove", handlePointer);
+  slotEl.addEventListener("pointerdown", () => { if (!peeking) cancelDwell(); });
+  slotEl.addEventListener("pointercancel", resetPeek);
+  slotEl.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "touch") return;
+    inside = false;
+    cancelDwell();
+    reconsider();
+  });
+  slotEl.addEventListener("focusout", (e) => {
+    if (!e.relatedTarget || !slotEl.contains(e.relatedTarget)) queueMicrotask(reconsider);
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!slotEl.contains(e.target)) {
+      closeAccountMenu(false);
+      resetPeek();
+    }
+  });
+  window.addEventListener("blur", resetPeek);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) resetPeek(); });
+  window.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    if (e.key === "Tab" && isNarrow() && drawerOpen) {
+      const focusables = [...sidebarEl.querySelectorAll('button:not([disabled]):not([hidden]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+      if (focusables.length) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !sidebarEl.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+          return;
+        }
+        if (!e.shiftKey && (document.activeElement === last || !sidebarEl.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+          return;
+        }
+      }
+    }
+    if (e.key === "Escape") {
+      if (closeAccountMenu(true)) { e.preventDefault(); return; }
+      if (drawerOpen) { closeDrawer(true); e.preventDefault(); return; }
+      if (peeking || dwellTimer !== null) { resetPeek(); e.preventDefault(); return; }
+    }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !e.repeat && (e.key === "." || e.code === "Period")) {
+      const target = e.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      e.preventDefault();
+      if (isNarrow()) {
+        if (drawerOpen) closeDrawer(true);
+        else { drawerOpen = true; syncLayout(); collapseBtn.focus(); }
+        return;
+      }
+      pref = pref === "open" ? "closed" : "open";
+      localStorage.setItem("ws-sidebar", pref);
+      resetPeek();
+      syncLayout();
+    }
+  });
+
+  accountBtn.onclick = () => {
+    const next = accountMenu.hidden;
+    accountMenu.hidden = !next;
+    accountBtn.setAttribute("aria-expanded", String(next));
+  };
+
+  window.addEventListener("resize", syncLayout);
+  syncLayout();
+  renderTree();
+</script>
+</body>
+</html>

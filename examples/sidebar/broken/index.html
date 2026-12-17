@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Workspace Notes</title>
+<style>
+  :root { --sb-w: 248px; --bg: #141518; --rail: #1b1d22; --ink: #eceef2; --muted: #8b909a; --line: #2a2d35; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
+  .app { display: grid; grid-template-columns: var(--sb-w) minmax(0, 1fr); height: 100dvh; transition: grid-template-columns 220ms ease; }
+  .app.collapsed { grid-template-columns: 0px minmax(0, 1fr); }
+  .sidebar-slot { position: relative; z-index: 20; }
+  .app.collapsed .sidebar-slot { width: 10px; }
+  .sidebar { width: var(--sb-w); height: 100%; background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 10px 8px; overflow-y: auto; }
+  .app.collapsed .sidebar { position: absolute; inset: 0 auto 0 0; transform: translateX(-100%); pointer-events: none; visibility: hidden; transition: transform 180ms ease, visibility 180ms; }
+  .app.collapsed .sidebar-slot[data-peek="true"] .sidebar { transform: none; pointer-events: auto; visibility: visible; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+  .sb-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 10px; font-weight: 600; }
+  .btn { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; }
+  .tree-row { display: flex; align-items: center; gap: 4px; }
+  .chev { width: 20px; height: 24px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+  .nav-item { flex: 1; text-align: left; background: none; border: 0; color: var(--ink); padding: 5px 8px; border-radius: 6px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-item.active { background: #2c313c; }
+  .children { padding-left: 14px; }
+  .sb-foot { margin-top: auto; position: relative; padding-top: 8px; border-top: 1px solid var(--line); }
+  .account-menu { position: absolute; left: 0; bottom: 42px; width: 210px; background: #23262e; border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .main { display: flex; flex-direction: column; min-width: 0; height: 100%; overflow: hidden; }
+  .topbar { height: 44px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  .menu-btn { display: none; }
+  .editor { flex: 1; padding: 24px 32px; overflow-y: auto; max-width: 720px; }
+  .scrim { display: none; }
+  @media (max-width: 1280px) {
+    .app, .app.collapsed { grid-template-columns: minmax(0, 1fr); }
+    .menu-btn { display: inline-flex; }
+    .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; transform: translateX(-100%); transition: transform 200ms ease; }
+    .app[data-drawer="true"] .sidebar { transform: none; }
+    .app[data-drawer="true"] .scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.45); }
+  }
+</style>
+</head>
+<body>
+<div id="app" class="app" data-drawer="false">
+  <div id="slot" class="sidebar-slot" data-peek="false">
+    <nav id="sidebar" class="sidebar" aria-label="Workspace">
+      <div class="sb-head">
+        <span>Notes</span>
+        <button id="collapse-btn" class="btn" type="button">Collapse</button>
+      </div>
+      <div id="tree"></div>
+      <div class="sb-foot">
+        <button id="account-btn" class="nav-item" type="button" aria-expanded="false">Account</button>
+        <div id="account-menu" class="account-menu" hidden>
+          <button class="nav-item" type="button">Settings</button>
+          <button class="nav-item" type="button">Sign out</button>
+        </div>
+      </div>
+    </nav>
+  </div>
+  <div id="scrim" class="scrim"></div>
+  <main id="main" class="main">
+    <header class="topbar">
+      <button id="menu-btn" class="btn menu-btn" type="button" aria-label="Menu">Menu</button>
+      <button id="expand-btn" class="btn" type="button" hidden>Expand</button>
+      <span id="crumb">Welcome</span>
+    </header>
+    <article id="editor" class="editor" tabindex="0">
+      <h1 id="doc-title">Welcome</h1>
+      <p id="doc-body">Workspace notes content that should remain steady while navigating folders and documents.</p>
+    </article>
+  </main>
+</div>
+<script>
+  const TREE = [
+    { name: "Alpha", path: "Alpha", children: [{ name: "Notes", path: "Alpha/Notes", children: [{ name: "a.md", path: "Alpha/Notes/a.md", children: [] }] }] },
+    { name: "Beta", path: "Beta", children: [{ name: "Notes", path: "Beta/Notes", children: [{ name: "b.md", path: "Beta/Notes/b.md", children: [] }] }] },
+    { name: "Archive", path: "Archive", children: [] },
+  ];
+  const appEl = document.getElementById("app");
+  const slotEl = document.getElementById("slot");
+  const treeEl = document.getElementById("tree");
+  const collapseBtn = document.getElementById("collapse-btn");
+  const expandBtn = document.getElementById("expand-btn");
+  const menuBtn = document.getElementById("menu-btn");
+  const scrimEl = document.getElementById("scrim");
+  const accountBtn = document.getElementById("account-btn");
+  const accountMenu = document.getElementById("account-menu");
+  const crumbEl = document.getElementById("crumb");
+  const docTitleEl = document.getElementById("doc-title");
+
+  let open = localStorage.getItem("ws-sidebar") !== "closed";
+  let activePath = new URLSearchParams(location.search).get("path") || "Welcome.md";
+  const expanded = new Set();
+
+  for (const part of activePath.split("/").slice(0, -1)) expanded.add(part);
+
+  function syncLayout() {
+    if (window.innerWidth <= 1280) {
+      open = false;
+      localStorage.setItem("ws-sidebar", "closed");
+    }
+    appEl.classList.toggle("collapsed", !open);
+    expandBtn.hidden = open;
+    collapseBtn.textContent = open ? "Collapse" : "Pin";
+  }
+
+  function renderNodes(nodes, container) {
+    for (const node of nodes) {
+      const wrap = document.createElement("div");
+      const row = document.createElement("div");
+      row.className = "tree-row";
+      const isExpanded = expanded.has(node.name);
+      if (node.children.length) {
+        const ch = document.createElement("button");
+        ch.type = "button";
+        ch.className = "chev";
+        ch.dataset.folder = node.path;
+        ch.setAttribute("aria-expanded", String(isExpanded));
+        ch.textContent = isExpanded ? "▾" : "▸";
+        ch.onclick = () => {
+          if (expanded.has(node.name)) expanded.delete(node.name);
+          else expanded.add(node.name);
+          renderTree();
+        };
+        row.appendChild(ch);
+      } else {
+        const sp = document.createElement("span");
+        sp.className = "chev";
+        row.appendChild(sp);
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "nav-item" + (activePath === node.path ? " active" : "");
+      btn.textContent = node.name;
+      btn.onclick = () => {
+        activePath = node.path;
+        crumbEl.textContent = activePath;
+        docTitleEl.textContent = activePath;
+        slotEl.dataset.peek = "false";
+        appEl.dataset.drawer = "false";
+        renderTree();
+      };
+      row.appendChild(btn);
+      wrap.appendChild(row);
+      if (node.children.length && isExpanded) {
+        const kids = document.createElement("div");
+        kids.className = "children";
+        renderNodes(node.children, kids);
+        wrap.appendChild(kids);
+      }
+      container.appendChild(wrap);
+    }
+  }
+
+  function renderTree() {
+    treeEl.innerHTML = "";
+    renderNodes(TREE, treeEl);
+    crumbEl.textContent = activePath;
+    docTitleEl.textContent = activePath;
+  }
+
+  collapseBtn.onclick = () => {
+    open = !open;
+    localStorage.setItem("ws-sidebar", open ? "open" : "closed");
+    slotEl.dataset.peek = "false";
+    syncLayout();
+  };
+  expandBtn.onclick = () => {
+    open = true;
+    localStorage.setItem("ws-sidebar", "open");
+    syncLayout();
+  };
+  menuBtn.onclick = () => { appEl.dataset.drawer = "true"; };
+  scrimEl.onclick = () => { appEl.dataset.drawer = "false"; };
+
+  slotEl.addEventListener("mouseenter", () => {
+    if (!open) slotEl.dataset.peek = "true";
+  });
+  slotEl.addEventListener("mouseleave", () => {
+    slotEl.dataset.peek = "false";
+  });
+
+  accountBtn.onclick = () => {
+    const next = accountMenu.hidden;
+    accountMenu.hidden = !next;
+    accountBtn.setAttribute("aria-expanded", String(next));
+  };
+
+  window.addEventListener("resize", syncLayout);
+  syncLayout();
+  renderTree();
+</script>
+</body>
+</html>
