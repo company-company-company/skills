@@ -82,7 +82,7 @@ by whether a tool sounds administrative:
    account, or `/v1/app/*` with a scoped key stored in the host secret manager).
 4. Verify connectivity with `launchops doctor` (read-only). Only send a test
    invite to the owner's address if explicitly authorized. Full playbook:
-   `AGENT-SETUP.md`.
+   `AGENT-SETUP.md` in the LaunchOps repo.
 
 ## 2. Daily Briefing (Read-Only, Aggregate-First)
 
