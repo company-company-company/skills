@@ -169,10 +169,16 @@ try {
     const page = await ctx.newPage();
     await page.goto(baseUrl, { waitUntil: "load" });
     const sbStyle = await page.evaluate(() => {
-      const cs = getComputedStyle(document.getElementById("sidebar"));
-      return { gutter: cs.scrollbarGutter, overscroll: cs.overscrollBehaviorY };
+      // The scroll owner may be the sidebar itself or a region inside it (for
+      // example the tree, so header and account controls stay put).
+      const sb = document.getElementById("sidebar");
+      return [sb, ...sb.querySelectorAll("*")]
+        .map((el) => getComputedStyle(el))
+        .filter((cs) => cs.overflowY === "auto" || cs.overflowY === "scroll")
+        .map((cs) => ({ gutter: cs.scrollbarGutter, overscroll: cs.overscrollBehaviorY }));
     });
-    checks.scrollbarContainmentAndGutter = sbStyle.gutter === "stable" && sbStyle.overscroll === "contain";
+    checks.scrollbarContainmentAndGutter =
+      sbStyle.length > 0 && sbStyle.every((s) => s.gutter === "stable" && s.overscroll === "contain");
     await ctx.close();
 
     const ctxMob = await browser.newContext({ viewport: { width: 390, height: 844 } });
