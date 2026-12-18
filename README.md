@@ -8,10 +8,15 @@ Practical, evidence-tested agent skills extracted from real shipping work by Sho
 |---|---|---|
 | [`sidebar`](skills/sidebar/SKILL.md) | Audit, repair, or build web and desktop sidebars without trapping hover peeks, breaking 1280px tiling, shifting on scrollbar overflow, or leaking hidden focus. | `SKILL.md` + 3 reference guides + runnable Playwright fixtures in [`examples/sidebar/`](examples/sidebar/) |
 | [`audio-qa`](skills/audio-qa/SKILL.md) | Inspect PCM audio outputs (LUFS, true peak, clipping runs, DC offset, dropouts, stereo phase/mono fold-down, drone lock) and run drift-tolerant, phase-tolerant A/B comparisons against a reference recording. | `SKILL.md` + metric guide + zero-dependency Node CLI (`scripts/audio-qa.mjs`) + test suite + runnable fixtures in [`examples/audio-qa/`](examples/audio-qa/) |
+| [`webkit-audio`](skills/webkit-audio/SKILL.md) | Diagnose and repair Safari, iOS Safari, and `WKWebView` audio that plays silently, drops on screen lock, stalls on playback-rate nudges, loses user activation, or races across source switches and AirPlay. | `SKILL.md` + 4 reference guides (output routing, ownership and lifecycle, HLS and live sync, verification matrix) |
+| [`launch-ready`](skills/launch-ready/SKILL.md) | Evidence-first go/no-go gate before a release: what could this build lose, expose, overspend, or break, and what evidence proves it won't. Ends in one verdict: `STOP`, `HOLD`, or `SHIP`. | `SKILL.md` + conditional gates per surface + evidence contract and report format |
+| [`legends`](skills/legends/SKILL.md) | Product invention and structural cutting through a 12-seat roster of designers and engineers, each tied to one mechanism and one test. Picks one seat, two at most. | `SKILL.md` + `roster.md` |
+| [`craft`](skills/craft/SKILL.md) | Finishing passes on an existing product: interaction feel, timing, optical precision, neglected secondary paths, and quiet delight, through a 12-seat roster of craftsmen. | `SKILL.md` + `roster.md` |
+| [`launchops`](skills/launchops/SKILL.md) | Operate a LaunchOps-managed beta: admit testers, diagnose stalled invites, handle untrusted bug reports, and manage access inventory without duplicate issuance or unauthorized sends. Only useful with a LaunchOps deployment, which is not public yet. | `SKILL.md` |
 
 ## Install
 
-Clone once, then copy the skill folder you want into your agent's skill directory:
+Clone once, then copy the skill folder you want into your agent's skill directory: The examples below copy `sidebar` and `audio-qa`. Swap in any folder name from the table, or copy `skills/*` to install all of them.
 
 ```bash
 git clone https://github.com/company-company-company/skills.git /tmp/ccc-skills
