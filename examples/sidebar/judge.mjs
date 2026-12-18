@@ -5,8 +5,13 @@ import path from "node:path";
 const pwPath = process.env.PLAYWRIGHT_PATH || "playwright";
 const { chromium } = await import(pwPath);
 
-const htmlPath = path.resolve(process.argv[2]);
-const label = process.argv[3] || path.basename(path.dirname(htmlPath));
+const cliArgs = process.argv.slice(2);
+const markdown = cliArgs.includes("--markdown");
+const includeFooter = !cliArgs.includes("--no-footer");
+const posArgs = cliArgs.filter((a) => !a.startsWith("--"));
+
+const htmlPath = path.resolve(posArgs[0]);
+const label = posArgs[1] || path.basename(path.dirname(htmlPath));
 const html = fs.readFileSync(htmlPath, "utf8");
 
 const server = http.createServer((req, res) => {
@@ -185,7 +190,26 @@ try {
 
   const passed = Object.values(checks).filter(Boolean).length;
   const total = Object.keys(checks).length;
-  console.log("JUDGE=" + JSON.stringify({ label, passed, total, checks }));
+  if (markdown) {
+    const lines = [
+      `### \`sidebar\` judge: \`${label}\` (${passed}/${total})`,
+      "",
+      "| Check | Result |",
+      "|---|---|",
+      ...Object.entries(checks).map(([k, ok]) => `| \`${k}\` | ${ok ? "PASS" : "FAIL"} |`),
+      "",
+      `Re-run: \`node examples/sidebar/judge.mjs ${posArgs[0]} ${label} --markdown\``,
+    ];
+    if (includeFooter) {
+      lines.push(
+        "",
+        "_Missed an edge case? Drop a minimal failing sidebar HTML in [CompanyCompanyCompany Discord (#skills)](https://discord.gg/U7qTRMxxKK) · [MIT skill](https://companycompany.company/skills)_",
+      );
+    }
+    console.log(lines.join("\n"));
+  } else {
+    console.log("JUDGE=" + JSON.stringify({ label, passed, total, checks }));
+  }
 } finally {
   await browser.close();
   server.close();

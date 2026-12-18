@@ -27,3 +27,5 @@ Save this note in your repository (for example, `docs/dead-ends.md`) or in a sha
 ```
 
 The last field matters most. Without a concrete retry condition, shared memory turns into outdated superstition.
+
+Have a reproducible failure worth turning into an MIT skill or regression fixture? Drop it in [CompanyCompanyCompany Discord (#skills)](https://discord.gg/U7qTRMxxKK).

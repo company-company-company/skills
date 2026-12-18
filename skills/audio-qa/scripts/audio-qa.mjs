@@ -772,16 +772,66 @@ export function compareBuffers(refWav, candWav, opts = {}) {
 
 const fmtVal = (v, suffix = "") => (v === null || v === undefined ? "n/a" : `${v}${suffix}`);
 
+const DISCORD_FOOTER =
+  "_Missed an edge case? Drop a 5s failing WAV in [CompanyCompanyCompany Discord (#skills)](https://discord.gg/U7qTRMxxKK) · [MIT skill](https://companycompany.company/skills)_";
+
+export function formatInspectMarkdown(fileLabel, res, { includeFooter = true } = {}) {
+  const stereoStr = res.stereo
+    ? `corr \`${fmtVal(res.stereo.correlation)}\`, mono fold-down \`${fmtVal(res.stereo.monoFoldDownGainDb, " dB")}\` (\`${res.stereo.monoFoldDownStatus}\`)`
+    : "mono";
+  const lines = [
+    `### \`audio-qa\` inspect: \`${fileLabel}\``,
+    "",
+    "| Metric | Value |",
+    "|---|---|",
+    `| Format | \`${res.durationSec}s\`, \`${res.sampleRate} Hz\`, \`${res.channels} ch\` |`,
+    `| Loudness | \`${fmtVal(res.loudness.integratedLUFS, " LUFS")}\` (\`${res.loudness.status}\`) |`,
+    `| Peak / True Peak | \`${fmtVal(res.loudness.peakDbfs, " dBFS")}\` / \`${fmtVal(res.loudness.truePeakDbfs, " dBFS")}\` (clips: \`${res.loudness.clippedSamples}\`, max run: \`${res.loudness.maxConsecutiveClipped}\`) |`,
+    `| DC Offset | \`${res.dcOffsetSigned}\` |`,
+    `| Dropouts | \`${res.silence.dropouts.length}\` (max \`${res.silence.longestDropoutSec}s\`) |`,
+    `| Stereo | ${stereoStr} |`,
+    `| Drone self-similarity | \`${fmtVal(res.spectrum.droneMaxSelfSimilarity)}\` |`,
+    "",
+    `Re-run: \`node scripts/audio-qa.mjs inspect ${fileLabel} --markdown\``,
+  ];
+  if (includeFooter) lines.push("", DISCORD_FOOTER);
+  return lines.join("\n");
+}
+
+export function formatCompareMarkdown(refLabel, candLabel, res, { includeFooter = true } = {}) {
+  const driftStr =
+    res.drift.status === "ok"
+      ? `\`${res.drift.driftMsPerSec} ms/s\` (\`${res.drift.driftPpm} ppm\`, \`ok\`)`
+      : `\`${res.drift.status}\``;
+  const lines = [
+    `### \`audio-qa\` compare: \`${refLabel}\` vs \`${candLabel}\``,
+    "",
+    "| Metric | Value |",
+    "|---|---|",
+    `| Global alignment | lag \`${fmtVal(res.globalAlignment.lagMs, " ms")}\` (\`${res.globalAlignment.status}\`, wave corr \`${fmtVal(res.globalAlignment.waveformCorrelation)}\`) |`,
+    `| Spectral match | corr \`${fmtVal(res.spectral.logBandCorrelation)}\`, mean diff \`${fmtVal(res.spectral.meanBandDiffDb, " dB")}\` |`,
+    `| Clock drift | ${driftStr} |`,
+    `| Duration ratio | \`${fmtVal(res.durationRatio)}\` |`,
+    `| Loudness / Peak delta | \`${fmtVal(res.loudnessDeltaLu, " LU")}\` / \`${fmtVal(res.peakDeltaDb, " dB")}\` |`,
+    "",
+    `Re-run: \`node scripts/audio-qa.mjs compare ${refLabel} ${candLabel} --markdown\``,
+  ];
+  if (includeFooter) lines.push("", DISCORD_FOOTER);
+  return lines.join("\n");
+}
+
 // ---- CLI ----
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const args = process.argv.slice(2);
   const cmd = args[0];
   const json = args.includes("--json");
+  const markdown = args.includes("--markdown");
+  const includeFooter = !args.includes("--no-footer");
   const pos = [];
   let rate;
   for (let i = 1; i < args.length; i++) {
-    if (args[i] === "--json") continue;
+    if (args[i] === "--json" || args[i] === "--markdown" || args[i] === "--no-footer") continue;
     if (args[i] === "--rate" && args[i + 1]) {
       rate = Number(args[++i]);
       continue;
@@ -792,6 +842,7 @@ if (isMain) {
   if (cmd === "inspect" && pos.length >= 1) {
     const res = inspectBuffer(readWav(pos[0]));
     if (json) console.log(JSON.stringify(res, null, 2));
+    else if (markdown) console.log(formatInspectMarkdown(path.basename(pos[0]), res, { includeFooter }));
     else {
       console.log(
         `${path.basename(pos[0])}: ${res.durationSec}s ${res.sampleRate}Hz ${res.channels}ch | ` +
@@ -805,7 +856,9 @@ if (isMain) {
   } else if (cmd === "compare" && pos.length >= 2) {
     const res = compareBuffers(readWav(pos[0]), readWav(pos[1]), { rate });
     if (json) console.log(JSON.stringify(res, null, 2));
-    else {
+    else if (markdown) {
+      console.log(formatCompareMarkdown(path.basename(pos[0]), path.basename(pos[1]), res, { includeFooter }));
+    } else {
       console.log(
         `${path.basename(pos[0])} vs ${path.basename(pos[1])}: lag ${fmtVal(res.globalAlignment.lagMs, "ms")} (${res.globalAlignment.status}, wave corr ${fmtVal(res.globalAlignment.waveformCorrelation)}) | ` +
           `spectral corr ${fmtVal(res.spectral.logBandCorrelation)} (${fmtVal(res.spectral.meanBandDiffDb, " dB")}) | ` +
@@ -814,7 +867,9 @@ if (isMain) {
       );
     }
   } else {
-    console.error("Usage:\n  audio-qa.mjs inspect <file.wav> [--json]\n  audio-qa.mjs compare <ref.wav> <cand.wav> [--json] [--rate N]");
+    console.error(
+      "Usage:\n  audio-qa.mjs inspect <file.wav> [--json | --markdown [--no-footer]]\n  audio-qa.mjs compare <ref.wav> <cand.wav> [--json | --markdown [--no-footer]] [--rate N]",
+    );
     process.exit(2);
   }
 }
