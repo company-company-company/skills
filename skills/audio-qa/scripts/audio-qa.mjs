@@ -772,10 +772,7 @@ export function compareBuffers(refWav, candWav, opts = {}) {
 
 const fmtVal = (v, suffix = "") => (v === null || v === undefined ? "n/a" : `${v}${suffix}`);
 
-const DISCORD_FOOTER =
-  "_Missed an edge case? Drop a 5s failing WAV in [CompanyCompanyCompany Discord (#skills)](https://discord.gg/U7qTRMxxKK) · [MIT skill](https://companycompany.company/skills)_";
-
-export function formatInspectMarkdown(fileLabel, res, { includeFooter = true } = {}) {
+export function formatInspectMarkdown(fileLabel, res) {
   const stereoStr = res.stereo
     ? `corr \`${fmtVal(res.stereo.correlation)}\`, mono fold-down \`${fmtVal(res.stereo.monoFoldDownGainDb, " dB")}\` (\`${res.stereo.monoFoldDownStatus}\`)`
     : "mono";
@@ -794,11 +791,10 @@ export function formatInspectMarkdown(fileLabel, res, { includeFooter = true } =
     "",
     `Re-run: \`node scripts/audio-qa.mjs inspect ${fileLabel} --markdown\``,
   ];
-  if (includeFooter) lines.push("", DISCORD_FOOTER);
   return lines.join("\n");
 }
 
-export function formatCompareMarkdown(refLabel, candLabel, res, { includeFooter = true } = {}) {
+export function formatCompareMarkdown(refLabel, candLabel, res) {
   const driftStr =
     res.drift.status === "ok"
       ? `\`${res.drift.driftMsPerSec} ms/s\` (\`${res.drift.driftPpm} ppm\`, \`ok\`)`
@@ -816,7 +812,6 @@ export function formatCompareMarkdown(refLabel, candLabel, res, { includeFooter 
     "",
     `Re-run: \`node scripts/audio-qa.mjs compare ${refLabel} ${candLabel} --markdown\``,
   ];
-  if (includeFooter) lines.push("", DISCORD_FOOTER);
   return lines.join("\n");
 }
 
@@ -827,7 +822,6 @@ if (isMain) {
   const cmd = args[0];
   const json = args.includes("--json");
   const markdown = args.includes("--markdown");
-  const includeFooter = !args.includes("--no-footer");
   const pos = [];
   let rate;
   for (let i = 1; i < args.length; i++) {
@@ -842,7 +836,7 @@ if (isMain) {
   if (cmd === "inspect" && pos.length >= 1) {
     const res = inspectBuffer(readWav(pos[0]));
     if (json) console.log(JSON.stringify(res, null, 2));
-    else if (markdown) console.log(formatInspectMarkdown(path.basename(pos[0]), res, { includeFooter }));
+    else if (markdown) console.log(formatInspectMarkdown(path.basename(pos[0]), res));
     else {
       console.log(
         `${path.basename(pos[0])}: ${res.durationSec}s ${res.sampleRate}Hz ${res.channels}ch | ` +
@@ -857,7 +851,7 @@ if (isMain) {
     const res = compareBuffers(readWav(pos[0]), readWav(pos[1]), { rate });
     if (json) console.log(JSON.stringify(res, null, 2));
     else if (markdown) {
-      console.log(formatCompareMarkdown(path.basename(pos[0]), path.basename(pos[1]), res, { includeFooter }));
+      console.log(formatCompareMarkdown(path.basename(pos[0]), path.basename(pos[1]), res));
     } else {
       console.log(
         `${path.basename(pos[0])} vs ${path.basename(pos[1])}: lag ${fmtVal(res.globalAlignment.lagMs, "ms")} (${res.globalAlignment.status}, wave corr ${fmtVal(res.globalAlignment.waveformCorrelation)}) | ` +
@@ -868,7 +862,7 @@ if (isMain) {
     }
   } else {
     console.error(
-      "Usage:\n  audio-qa.mjs inspect <file.wav> [--json | --markdown [--no-footer]]\n  audio-qa.mjs compare <ref.wav> <cand.wav> [--json | --markdown [--no-footer]] [--rate N]",
+      "Usage:\n  audio-qa.mjs inspect <file.wav> [--json | --markdown]\n  audio-qa.mjs compare <ref.wav> <cand.wav> [--json | --markdown] [--rate N]",
     );
     process.exit(2);
   }

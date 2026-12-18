@@ -7,7 +7,6 @@ const { chromium } = await import(pwPath);
 
 const cliArgs = process.argv.slice(2);
 const markdown = cliArgs.includes("--markdown");
-const includeFooter = !cliArgs.includes("--no-footer");
 const posArgs = cliArgs.filter((a) => !a.startsWith("--"));
 
 const htmlPath = path.resolve(posArgs[0]);
@@ -206,12 +205,6 @@ try {
       "",
       `Re-run: \`node examples/sidebar/judge.mjs ${posArgs[0]} ${label} --markdown\``,
     ];
-    if (includeFooter) {
-      lines.push(
-        "",
-        "_Missed an edge case? Drop a minimal failing sidebar HTML in [CompanyCompanyCompany Discord (#skills)](https://discord.gg/U7qTRMxxKK) · [MIT skill](https://companycompany.company/skills)_",
-      );
-    }
     console.log(lines.join("\n"));
   } else {
     console.log("JUDGE=" + JSON.stringify({ label, passed, total, checks }));

@@ -101,12 +101,6 @@ A skill fixes today's bug. Shared project memory keeps tomorrow's coding session
 - Standalone reusable template (works in any repo): [`templates/failed-attempt.md`](templates/failed-attempt.md)
 - Cross-agent shared memory (Codex, Claude, Gemini, ChatGPT): [TextText](https://texttext.app)
 
-## Daily ships and failing fixture intake
-
-- **Follow `#daily-ship`:** Join the [CompanyCompanyCompany Discord](https://discord.gg/U7qTRMxxKK) or click **Follow** on `#daily-ship` to syndicate runnable MIT skills, judges, and daily releases into your own server.
-- **Submit a failing fixture:** Drop a minimal broken sidebar HTML file or 5-second WAV in `#skills` to turn your edge case into a public regression check.
-- **Share verification results:** Both `scripts/audio-qa.mjs` and `examples/sidebar/judge.mjs` accept `--markdown` (and `--no-footer`) to emit a copy-paste verification table for PRs, issues, or threads.
-
 ## License
 
 [MIT](LICENSE)

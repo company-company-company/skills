@@ -174,19 +174,19 @@ test("audio-qa calibrated synthetic WAV fixtures and edge cases", () => {
     assert.equal(parsed.loudness.status, "silent");
     assert.equal(parsed.loudness.integratedLUFS, null);
 
-    // 14. CLI --markdown prints a clean report with removable footer
+    // 14. CLI --markdown prints a clean report; --no-footer is still accepted
     const mdInspect = execFileSync(process.execPath, [CLI, "inspect", cleanPath, "--markdown"], { encoding: "utf8" });
     assert(mdInspect.includes("### `audio-qa` inspect: `clean.wav`"));
-    assert(mdInspect.includes("discord.gg/U7qTRMxxKK"));
+    assert(!mdInspect.includes("discord.gg"));
     assert(!mdInspect.includes("undefined"));
 
     const mdNoFooter = execFileSync(process.execPath, [CLI, "inspect", cleanPath, "--markdown", "--no-footer"], { encoding: "utf8" });
     assert(mdNoFooter.includes("### `audio-qa` inspect: `clean.wav`"));
-    assert(!mdNoFooter.includes("discord.gg/U7qTRMxxKK"));
+    assert.equal(mdNoFooter, mdInspect);
 
     const mdCompare = execFileSync(process.execPath, [CLI, "compare", refMono, lagPath, "--markdown"], { encoding: "utf8" });
     assert(mdCompare.includes("### `audio-qa` compare: `ref.wav` vs `delayed.wav`"));
-    assert(mdCompare.includes("discord.gg/U7qTRMxxKK"));
+    assert(!mdCompare.includes("discord.gg"));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
