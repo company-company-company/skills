@@ -1,0 +1,3 @@
+interface:
+  display_name: "Motion"
+  short_description: "Render custom social video intros and end cards"

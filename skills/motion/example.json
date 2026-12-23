@@ -1,0 +1,10 @@
+{
+  "setup": "I missed the last train.",
+  "payoff": "So I built a clock.",
+  "brand": "Night Line",
+  "address": "nightline.example",
+  "caption": "Departure times at a glance",
+  "background": "#101e2d",
+  "foreground": "#fff7e2",
+  "accent": "#ffac55"
+}

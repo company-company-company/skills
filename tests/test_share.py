@@ -57,3 +57,11 @@ class Sharing(unittest.TestCase):
         dst.symlink_to(self.home / "missing")
         self.assertTrue(self.sync())
         self.assertEqual(dst.resolve(), self.home / "missing")
+
+    def test_skip_managed_and_reject_mismatch(self):
+        doc = self.make(self.library, "managed") / "SKILL.md"
+        doc.write_text(doc.read_text() + "<!-- texttext:managed-skill -->")
+        self.assertFalse(self.sync())
+        (self.make(self.library) / "SKILL.md").write_text("---\nname: other\n---\n")
+        self.assertTrue(self.sync())
+        self.assertFalse(any(root.exists() for root in self.roots))
