@@ -15,12 +15,34 @@ Practical, evidence-tested agent skills extracted from real shipping work by Sho
 | [`disrupt`](skills/disrupt/SKILL.md) | Zero-cash distribution plays that change who controls the next use: a 12-seat roster of growth mechanisms, an incumbent counter-test, and a 30-day sequence. Bans announcement tactics. | `SKILL.md` + `roster.md` |
 | [`extended-mind`](skills/extended-mind/SKILL.md) | Ask "have we tried this?" across Claude, Codex, Gemini, and ChatGPT before repeating a dead end, using shared project notes in [TextText](https://texttext.app) over MCP. Read-only by default. | `SKILL.md` |
 | [`launchops`](skills/launchops/SKILL.md) | Operate a LaunchOps-managed beta: admit testers, diagnose stalled invites, handle untrusted bug reports, and manage access inventory without duplicate issuance or unauthorized sends. Only useful with a LaunchOps deployment, which is not public yet. | `SKILL.md` |
+| [`motion-references`](skills/motion-references/SKILL.md) | Choose motion for text and interface transitions, including reversal, interruption, keyboard access and reduced motion. | Four reference sources and a review checklist |
 
 ## Install
 
-Clone once, then copy the skill folder you want into your agent's skill directory: The examples below copy `sidebar` and `audio-qa`. Swap in any folder name from the table, or copy `skills/*` to install all of them.
+### Share one checkout across four agents
 
-```bash
+Clone into a permanent location. Review the skills and run the Python 3 helper to preview the links.
+
+```sh
+git clone https://github.com/company-company-company/skills.git ~/company-skills
+cd ~/company-skills
+python3 scripts/share-skills.py skills
+python3 scripts/share-skills.py skills --apply
+```
+
+The first check exits with status 1 if links are missing or in conflict. The second command creates the missing links. Existing files stay in place. The helper reports conflicts and dangling links for manual review. It never deletes or uploads anything. These commands require filesystem symlinks.
+
+Edits to linked skills affect every agent. Review updates before pulling. Run the helper again to discover newly added folders. Restart older sessions if the skill list is cached.
+
+For your own skills, keep a separate private folder outside this checkout. Only use `--discover` with a trusted personal library. It also links new, uniquely named skill folders from the four personal agent directories back into that library, making them available to all four agents. The original folders must stay in place. Add an empty `.agent-local` file before creating a local-only skill, or pass `--config settings.json` with e.g. `{"exclude":["local-only"],"overrides":["claude/manual-only"]}`. An override retains an existing agent-specific copy. Exclusions prevent new links and leave previous installations intact.
+
+Use one folder per skill, named to match the simple lowercase `name` in its SKILL.md front matter. The helper ignores hidden and synced directories. Test with `python3 -B -m unittest discover -s tests`.
+
+### Copy individual skills
+
+To install independent copies, use the commands below with an empty destination for each skill. Substitute any folder from the table.
+
+```sh
 git clone https://github.com/company-company-company/skills.git /tmp/ccc-skills
 ```
 
@@ -40,7 +62,15 @@ cp -R /tmp/ccc-skills/skills/sidebar ~/.claude/skills/
 cp -R /tmp/ccc-skills/skills/audio-qa ~/.claude/skills/
 ```
 
-### Gemini / Antigravity
+### Gemini CLI
+
+```sh
+mkdir -p ~/.gemini/skills
+cp -R /tmp/ccc-skills/skills/sidebar ~/.gemini/skills/
+cp -R /tmp/ccc-skills/skills/audio-qa ~/.gemini/skills/
+```
+
+### Antigravity
 
 ```bash
 mkdir -p ~/.gemini/config/skills
