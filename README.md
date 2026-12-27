@@ -146,3 +146,7 @@ A skill fixes today's bug. Shared project memory keeps tomorrow's coding session
 ## License
 
 [MIT](LICENSE)
+
+---
+
+Built by [CompanyCompanyCompany](https://companycompany.company) (`* not an actual company`) · [Discord](https://discord.companycompany.company) · [X (@notarealco)](https://x.com/notarealco)
