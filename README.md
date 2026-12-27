@@ -2,7 +2,7 @@
 
 Practical, evidence-tested agent skills extracted from real shipping work by Shokunin and CompanyCompanyCompany. MIT-licensed.
 
-## Included skills (14)
+## Included skills (13)
 
 | Skill | What it does | Bundled assets |
 |---|---|---|
@@ -14,7 +14,6 @@ Practical, evidence-tested agent skills extracted from real shipping work by Sho
 | [`craft`](skills/craft/SKILL.md) | Finishing passes on an existing product: interaction feel, timing, optical precision, neglected secondary paths, and quiet delight, through a 12-seat roster of craftsmen. | `SKILL.md` + `roster.md` |
 | [`disrupt`](skills/disrupt/SKILL.md) | Zero-cash distribution plays that change who controls the next use: a 12-seat roster of growth mechanisms, an incumbent counter-test, and a 30-day sequence. Bans announcement tactics. | `SKILL.md` + `roster.md` |
 | [`extended-mind`](skills/extended-mind/SKILL.md) | Ask "have we tried this?" across Claude, Codex, Gemini, and ChatGPT before repeating a dead end, using shared project notes in [TextText](https://texttext.app) over MCP. Read-only by default. | `SKILL.md` |
-| [`launchops`](skills/launchops/SKILL.md) | Operate a LaunchOps-managed beta: admit testers, diagnose stalled invites, handle untrusted bug reports, and manage access inventory without duplicate issuance or unauthorized sends. Only useful with a LaunchOps deployment, which is not public yet. | `SKILL.md` |
 | [`motion-references`](skills/motion-references/SKILL.md) | Choose motion for text and interface transitions, including reversal, interruption, keyboard access and reduced motion. | Four reference sources and a review checklist |
 | [motion](skills/motion/SKILL.md) | Render matching video intros, end cards and stills in four aspect ratios. | Python renderer and [example brief](skills/motion/example.json) |
 | [voice](skills/voice/SKILL.md) | Test writing preferences against an unseen edit. | [Blank profile](skills/voice/profile.md) and worked example |
